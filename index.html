@@ -167,7 +167,7 @@ function odsBlob(sheets){const ws=new Set();sheets.forEach(s=>s.widths.forEach(w
 function saveBlob(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 </script>
 <script>
-const APP_VERSION="2.4.0",KEY="pl_doc_v1",ARK="pl_archive_v1",SB_KEY="pl_sb_cfg_v1";
+const APP_VERSION="2.5.0",KEY="pl_doc_v1",ARK="pl_archive_v1",SB_KEY="pl_sb_cfg_v1";
 const r2=v=>Math.round(v*100)/100;
 // Typy palet: domyślne wymiary [cm] i tara [kg] – orientacyjne, można nadpisać na każdej palecie
 const PT={"EUR":{l:120,w:80,t:25},"Półpaleta":{l:80,w:60,t:12},"Przemysłowa":{l:120,w:100,t:30},"Inna":{l:"",w:"",t:""}};
@@ -183,7 +183,7 @@ const I18N={
  created:["Data utworzenia","Date created","Erstellt am"],sent:["Data wysyłki","Shipping date","Versanddatum"],planned:["Planowana dostawa","Planned delivery","Geplante Lieferung"],srcdoc:["Dokument źródłowy","Source document","Quelldokument"],
  rcpt_dt:["Odbiór – data i godzina","Receipt – date and time","Empfang – Datum und Uhrzeit"],rcpt_by:["Odebrał","Received by","Empfangen von"],rcpt_note:["Uwagi do odbioru","Receipt notes","Anmerkungen zum Empfang"],rcpt_time:["Terminowość dostawy","Delivery timeliness","Liefertermintreue"],
  dl_ok:["w terminie (zgodnie z planowaną dostawą)","on time (as planned)","pünktlich (wie geplant)"],dl_late:["{0} dni po planowanym terminie","{0} days after the planned date","{0} Tage nach dem geplanten Termin"],dl_early:["{0} dni przed planowanym terminem","{0} days before the planned date","{0} Tage vor dem geplanten Termin"],
- h_items:["Pozycje","Items","Positionen"],c_no:["Lp","No.","Nr.","Lp/No."],c_product:["Produkt","Product","Produkt"],c_pcs:["Szt.","Pcs.","Stk.","Szt./Pcs."],c_unit:["J.m.","Unit","Einh.","J.m./Unit"],c_ctn:["Kart.","Ctn.","Krt.","Kart./Ctn."],c_wt:["Netto kg","Net kg","Netto kg","Netto/Net kg"],c_wtg:["Brutto kg","Gross kg","Brutto kg","Brutto/Gross kg"],c_total:["Razem","Total","Gesamt"],
+ h_items:["Pozycje","Items","Positionen"],c_no:["Lp","No.","Nr.","Lp/No."],c_product:["Produkt","Product","Produkt"],c_pcs:["Szt.","Pcs.","Stk.","Szt./Pcs."],c_unit:["J.m.","Unit","Einh.","J.m./Unit"],c_ctn:["Kart.","Ctn.","Krt.","Kart./Ctn."],c_wt:["Netto kg","Net kg","Netto kg","Netto/Net kg"],c_wtg:["Brutto kg","Gross kg","Brutto kg","Brutto/Gross kg"],c_total:["Razem","Total","Gesamt"],v_pcs:["szt.","pcs.","Stk.","szt./pcs."],v_std:["standard","standard","Standard"],v_incl:["w tym","incl.","davon","w tym/incl."],
  h_ean:["Kody EAN / GTIN","EAN / GTIN codes","EAN-/GTIN-Codes","Kody EAN / GTIN codes"],c_ean_p:["EAN produktu","Product EAN","Produkt-EAN","EAN prod./Product"],c_ean_d:["EAN display","Display EAN","Display-EAN","EAN display"],c_ean_mc:["EAN master case","Master case EAN","Master-Case-EAN","EAN master case"],
  h_pal:["Palety i kompletacja","Pallets and contents","Paletten und Inhalt"],c_pallet:["Paleta","Pallet","Palette","Paleta/Pallet"],c_cartons:["Kartony","Cartons","Kartons","Kartony/Ctns"],c_status:["Status","Status","Status"],
  sig_issued:["Wydał (data, podpis)","Issued by (date, signature)","Ausgestellt von (Datum, Unterschrift)"],sig_received:["Odebrał (data, podpis)","Received by (date, signature)","Empfangen von (Datum, Unterschrift)"],page:["Strona","Page","Seite"],
@@ -283,39 +283,65 @@ imp={rows:out,lines}}catch(e){imp={err:"Błąd odczytu PDF: "+e.message}}renderS
 function fillParties(lines){const pick=(re)=>{for(let i=0;i<lines.length-1;i++){const c=lines[i].c.find(c=>re.test(c.s));if(c){const nx=lines[i+1].c.filter(x=>x.x>=c.x-15);if(nx.length)return nx[0].s}}return""};
 const r=pick(/^(Nabywca|Odbiorca)/i),s=pick(/^(Sprzedawca|Dostawca)/i);if(r&&!doc.recipient)doc.recipient=r;if(s&&!doc.sender)doc.sender=s;persist();renderHdr()}
 function applyImport(){let total=0,hit=0,filled=0;
-  imp.rows.filter(r=>r.sel&&r.name.trim()).forEach(r=>{const it={id:uid(),Produkt:r.name,SKU:"",EAN_P:imp.lvl==="Produkt"?r.ean:"",EAN_D:imp.lvl==="Display"?r.ean:"",EAN_MC:(imp.lvl||"Master Case")==="Master Case"?r.ean:"",LOT:"",Sztuki:r.qty,Kartony:1,Masa:0,MasaBr:0,Jedn:String(r.unit||"").toLowerCase(),KartAuto:true};
+  imp.rows.filter(r=>r.sel&&r.name.trim()).forEach(r=>{const it={id:uid(),Produkt:r.name,SKU:"",EAN_P:imp.lvl==="Produkt"?r.ean:"",EAN_D:imp.lvl==="Display"?r.ean:"",EAN_MC:(imp.lvl||"Master Case")==="Master Case"?r.ean:"",LOT:"",Sztuki:r.qty,Kartony:1,Masa:0,MasaBr:0,variants:[],Jedn:String(r.unit||"").toLowerCase(),KartAuto:true};
     total++;const c=dictFillItem(it);if(c>=0){hit++;if(c>0)filled++}doc.items.push(it)});
   imp=null;persist();renderSrc();renderItems();refresh();
   $("msg").textContent="Dodano "+total+" poz."+(DICT.length?" Dopasowano w słowniku: "+hit+" z "+total+(hit<total?" — resztę uzupełnij ręcznie (📥 zapisze ją do słownika).":"."):" Słownik jest pusty — uzupełnij LOT, kartony i masę.")}
-function addItem(){doc.items.push({id:uid(),Produkt:"",SKU:"",EAN_P:"",EAN_D:"",EAN_MC:"",LOT:"",Sztuki:0,Kartony:1,Masa:0,MasaBr:0,Jedn:"szt",KartAuto:true,JedAuto:true});persist();renderItems();refresh()}
+function addItem(){doc.items.push({id:uid(),Produkt:"",SKU:"",EAN_P:"",EAN_D:"",EAN_MC:"",LOT:"",Sztuki:0,Kartony:1,Masa:0,MasaBr:0,variants:[],Jedn:"szt",KartAuto:true,JedAuto:true});persist();renderItems();refresh()}
 // ---- pozycje
 function renderItems(){if(!doc.items.length){$("itemsBox").innerHTML=`<p class="hint">Brak pozycji.</p>`;return}
-$("itemsBox").innerHTML=`<table><tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join("")}<th></th></tr>${doc.items.map((it,i)=>`<tr><td>${i+1}</td>${COLS.map(([k,l,t])=>t==="lvl"?`<td><select onchange="setItem(${i},'${k}',this.value)">${LVL.map(x=>`<option ${x===it[k]?"selected":""}>${x}</option>`).join("")}</select></td>`:`<td><input type="${t}" ${t==="number"?'step="any" min="0"':""} id="in_${i}_${k}" value="${esc(it[k])}" oninput="setItem(${i},'${k}',this.value)"></td>`).join("")}<td style="white-space:nowrap"><button title="Uzupełnij tę pozycję ze słownika" onclick="dictFillRow(${i})">📖</button> <button title="Zapisz tę pozycję do słownika" onclick="dictSaveRow(${i})">📥</button> <button class="danger" onclick="delItem(${i})">✕</button></td></tr>`).join("")}</table>`}
+$("itemsBox").innerHTML=`<table><tr><th>#</th>${COLS.map(c=>`<th>${c[1]}</th>`).join("")}<th></th></tr>${doc.items.map((it,i)=>`<tr><td>${i+1}</td>${COLS.map(([k,l,t])=>t==="lvl"?`<td><select onchange="setItem(${i},'${k}',this.value)">${LVL.map(x=>`<option ${x===it[k]?"selected":""}>${x}</option>`).join("")}</select></td>`:`<td><input type="${t}" ${t==="number"?'step="any" min="0"':""} id="in_${i}_${k}" value="${esc(it[k])}" oninput="setItem(${i},'${k}',this.value)"></td>`).join("")}<td style="white-space:nowrap"><button title="Uzupełnij tę pozycję ze słownika" onclick="dictFillRow(${i})">📖</button> <button title="Zapisz tę pozycję do słownika" onclick="dictSaveRow(${i})">📥</button> <button title="Dodaj wariant opakowania (np. karton zastępczy)" onclick="addVar(${i})">➕ wariant</button> <button class="danger" onclick="delItem(${i})">✕</button></td></tr>${varRows(it,i)}`).join("")}</table>`;doc.items.forEach((x,i)=>varCells(i))}
 function setItem(i,k,v){const it=doc.items[i];it[k]=COLS.find(c=>c[0]===k)[2]==="number"?(v===""?"":parseFloat(v)):v;
   if(k==="Kartony")it.KartAuto=false;if(k==="Masa")it.MasaAuto=false;if(k==="MasaBr")it.MasaBrAuto=false;if(k==="Jedn")it.JedAuto=false;if(k==="LOT")it.LotDict=false;
   const sync=(kk,val)=>{it[kk]=val;const e=document.getElementById("in_"+i+"_"+kk);if(e)e.value=val};
-  if(k==="Sztuki"&&it.KartAuto===true&&num(it.SztMC)>0&&String(it.Jedn||"szt").toLowerCase()==="szt")sync("Kartony",Math.ceil(num(it.Sztuki)/it.SztMC));
-  if((k==="Sztuki"||k==="Kartony")&&it.MasaAuto===true&&num(it.MasaMC)>0)sync("Masa",Math.round(num(it.Kartony)*it.MasaMC*1000)/1000);
-  if((k==="Sztuki"||k==="Kartony")&&it.MasaBrAuto===true&&num(it.MasaBrMC)>0)sync("MasaBr",r3(num(it.Kartony)*it.MasaBrMC));
-  persist();refresh()}
+  if(k==="Sztuki"&&it.KartAuto===true&&num(it.SztMC)>0&&String(it.Jedn||"szt").toLowerCase()==="szt")sync("Kartony",Math.ceil(Math.max(0,num(it.Sztuki)-vPcs(it))/it.SztMC)+vK(it));
+  if((k==="Sztuki"||k==="Kartony")&&it.MasaAuto===true&&num(it.MasaMC)>0)sync("Masa",r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaMC+vNet(it)));
+  if((k==="Sztuki"||k==="Kartony")&&it.MasaBrAuto===true&&num(it.MasaBrMC)>0)sync("MasaBr",r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaBrMC+vGr(it)));
+  persist();varCells(i);refresh()}
 // ---- palety
 // ---- palety
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7),ST=["oczekuje","skompletowana","wydana"];
-function ensureIds(){["po_no","salesperson","packed_by","checked_by","recipient_vat","recipient_siret","recipient_eori","recipient_email"].forEach(k=>{if(doc[k]==null)doc[k]=""});if(doc.balance==null)doc.balance="-";if(!doc.seller||typeof doc.seller!=="object")doc.seller=sellerCopy();doc.items.forEach(x=>{if(!x.id)x.id=uid();if(x.MasaBr==null)x.MasaBr=0;
+function ensureIds(){["po_no","salesperson","packed_by","checked_by","recipient_vat","recipient_siret","recipient_eori","recipient_email"].forEach(k=>{if(doc[k]==null)doc[k]=""});if(doc.balance==null)doc.balance="-";if(!doc.seller||typeof doc.seller!=="object")doc.seller=sellerCopy();doc.items.forEach(x=>{if(!x.id)x.id=uid();if(x.MasaBr==null)x.MasaBr=0;if(!Array.isArray(x.variants))x.variants=[];x.variants.forEach(v=>{if(!v.id)v.id=uid()});
     if("EAN" in x||"Poziom" in x){const e=String(x.EAN||"").trim(),lv=x.Poziom||"Master Case";if(e){const k=lv==="Produkt"?"EAN_P":lv==="Display"?"EAN_D":"EAN_MC";if(!String(x[k]||"").trim())x[k]=e}delete x.EAN;delete x.Poziom}
     EANF.forEach(([k])=>{if(x[k]==null)x[k]=""})});
   const key=v=>String(v||"").trim();
   doc.pallets=(Array.isArray(doc.pallets)?doc.pallets:[]).map(p=>{if(Array.isArray(p.lines))return p;
     const a=p.Lp>0?doc.items[p.Lp-1]:null,it=(a&&key(a.Produkt)===key(p.Produkt))?a:doc.items.find(x=>key(x.Produkt)===key(p.Produkt));
-    return{status:p.Status||p.status||"oczekuje",lines:it?[{id:it.id,cartons:num(p.Kartony)}]:[]}})}
+    return{status:p.Status||p.status||"oczekuje",lines:it?[{id:it.id,cartons:num(p.Kartony)}]:[]}});doc.pallets.forEach(p=>p.lines.forEach(l=>{if(l.vid&&!vById(itemById(l.id),l.vid))l.vid=""}))}
 const itemById=id=>doc.items.find(x=>x.id===id);
 const assigned=id=>doc.pallets.reduce((a,p)=>a+p.lines.filter(l=>l.id===id).reduce((s,l)=>s+num(l.cartons),0),0);
 const remaining=x=>Math.round((num(x.Kartony)-assigned(x.id))*1000)/1000;
 const palTotal=p=>p.lines.reduce((a,l)=>a+num(l.cartons),0);
 const itemLabel=(x,i)=>(i+1)+". "+(x.Produkt||"(bez nazwy)")+(x.LOT?" · "+x.LOT:"");
+const vList=it=>Array.isArray(it&&it.variants)?it.variants:[];
+const vById=(it,vid)=>vList(it).find(v=>v.id===vid);
+const vK=it=>vList(it).reduce((a,v)=>a+num(v.k),0);
+const vPcs=it=>vList(it).reduce((a,v)=>a+num(v.k)*num(v.pc),0);
+const vNet=it=>r3(vList(it).reduce((a,v)=>a+num(v.k)*num(v.mn),0));
+const vGr=it=>r3(vList(it).reduce((a,v)=>a+num(v.k)*num(v.mg),0));
+function stdOf(it){return{k:Math.max(0,r3(num(it.Kartony)-vK(it))),pcs:Math.max(0,num(it.Sztuki)-vPcs(it)),n:Math.max(0,r3(num(it.Masa)-vNet(it))),g:Math.max(0,r3(num(it.MasaBr)-vGr(it)))}}
+function unitOf(it,vid){const v=vid?vById(it,vid):null;if(v)return{n:num(v.mn),g:num(v.mg),p:num(v.pc),name:String(v.name||"wariant")};const q=stdOf(it);return{n:q.k>0?q.n/q.k:0,g:q.k>0?q.g/q.k:0,p:q.k>0?q.pcs/q.k:0,name:""}}
+function parts(it){const o=[{vid:"",cap:stdOf(it).k,name:vList(it).length?"standard":""}];vList(it).forEach(v=>o.push({vid:v.id,cap:num(v.k),name:String(v.name||"wariant")}));return o}
+const partAssigned=(id,vid)=>doc.pallets.reduce((a,p)=>a+p.lines.filter(l=>l.id===id&&(l.vid||"")===(vid||"")).reduce((q,l)=>q+num(l.cartons),0),0);
+const vName=l=>{const v=l&&l.vid?vById(itemById(l.id),l.vid):null;return v?String(v.name||"wariant"):""};
+const XT=k=>({v_pcs:"szt.",v_std:"standard",v_incl:"w tym"})[k];
+function varText(it,tr){tr=tr||T;const vs=vList(it).filter(v=>num(v.k)>0);if(!vs.length)return"";const q=stdOf(it),a=[];if(q.k>0)a.push(q.k+" × "+r3(q.pcs/q.k)+" "+tr("v_pcs")+" ("+tr("v_std")+")");vs.forEach(v=>a.push(num(v.k)+" × "+num(v.pc)+" "+tr("v_pcs")+(v.name?" ("+v.name+")":"")));return tr("v_incl")+": "+a.join(" + ")}
+function autoSync(i){const it=doc.items[i],sync=(kk,val)=>{it[kk]=val;const e=document.getElementById("in_"+i+"_"+kk);if(e)e.value=val};
+  if(it.KartAuto===true&&num(it.SztMC)>0&&String(it.Jedn||"szt").toLowerCase()==="szt")sync("Kartony",Math.ceil(Math.max(0,num(it.Sztuki)-vPcs(it))/it.SztMC)+vK(it));
+  if(it.MasaAuto===true&&num(it.MasaMC)>0)sync("Masa",r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaMC+vNet(it)));
+  if(it.MasaBrAuto===true&&num(it.MasaBrMC)>0)sync("MasaBr",r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaBrMC+vGr(it)))}
+function addVar(i){const it=doc.items[i];if(!Array.isArray(it.variants))it.variants=[];it.variants.push({id:uid(),name:"Karton zastępczy",k:1,pc:"",mn:"",mg:""});autoSync(i);persist();renderItems();renderPallets();refresh()}
+function delVar(i,j){const it=doc.items[i],v=it.variants[j];doc.pallets.forEach(p=>p.lines=p.lines.filter(l=>!(l.id===it.id&&l.vid===v.id)));it.variants.splice(j,1);autoSync(i);persist();renderItems();renderPallets();refresh()}
+function setVar(i,j,k,v){const x=doc.items[i].variants[j];x[k]=k==="name"?v:(v===""?"":parseFloat(v));autoSync(i);persist();varCells(i);renderPallets();refresh()}
+function varCells(i){const it=doc.items[i];if(!it||!vList(it).length)return;const q=stdOf(it),u=unitOf(it,""),set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
+  set("vs_"+i+"_p",String(r3(u.p)));set("vs_"+i+"_k",String(q.k));set("vs_"+i+"_n",String(r3(u.n)));set("vs_"+i+"_g",String(r3(u.g)));set("vs_"+i+"_nt",String(r3(q.n)));set("vs_"+i+"_gt",String(r3(q.g)));
+  vList(it).forEach((v,j)=>{set("vv_"+i+"_"+j+"_nt",String(r3(num(v.k)*num(v.mn))));set("vv_"+i+"_"+j+"_gt",String(r3(num(v.k)*num(v.mg))))})}
+function varRows(it,i){const vs=vList(it);if(!vs.length)return"";
+  const ni=(j,k,v)=>`<input type="${k==="name"?"text":"number"}" ${k==="name"?"":'step="any" min="0"'} value="${esc(v)}" oninput="setVar(${i},${j},'${k}',this.value)">`;
+  return`<tr><td></td><td colspan="${COLS.length+1}"><div class="tw"><table><tr><th>Opakowanie</th><th>Szt./karton</th><th>Kartony</th><th>Netto/kart. kg</th><th>Brutto/kart. kg</th><th>Netto kg</th><th>Brutto kg</th><th></th></tr><tr><td>standard</td><td id="vs_${i}_p"></td><td id="vs_${i}_k"></td><td id="vs_${i}_n"></td><td id="vs_${i}_g"></td><td id="vs_${i}_nt"></td><td id="vs_${i}_gt"></td><td></td></tr>${vs.map((v,j)=>`<tr><td>${ni(j,"name",v.name)}</td><td>${ni(j,"pc",v.pc)}</td><td>${ni(j,"k",v.k)}</td><td>${ni(j,"mn",v.mn)}</td><td>${ni(j,"mg",v.mg)}</td><td id="vv_${i}_${j}_nt"></td><td id="vv_${i}_${j}_gt"></td><td><button class="danger" onclick="delVar(${i},${j})">✕</button></td></tr>`).join("")}</table></div><p class="hint">Standard liczy się sam: (sztuki pozycji − sztuki wariantów) ÷ szt. na karton ze słownika. Wariant obowiązuje tylko w tym dokumencie i nie trafia do słownika.</p></td></tr>`}
 function splitPallets(){if(doc.pallets.length&&!confirm("Auto-rozkład zastąpi obecny podział na palety. Kontynuować?"))return;
 const cap=Math.max(0,parseInt($("cap").value)||0);doc.pallets=[];
-doc.items.forEach(it=>{const q=Math.max(0,num(it.Kartony));if(!q)return;const c=cap||q,n=Math.ceil(q/c);for(let k=0;k<n;k++)doc.pallets.push(newPal([{id:it.id,cartons:Math.min(c,q-k*c)}]))});persist();renderPallets();refresh()}
+doc.items.forEach(it=>parts(it).forEach(pt=>{const q=Math.max(0,pt.cap);if(!q)return;const c=cap||q,n=Math.ceil(q/c);for(let k=0;k<n;k++)doc.pallets.push(newPal([{id:it.id,vid:pt.vid,cartons:Math.min(c,q-k*c)}]))}));persist();renderPallets();refresh()}
 function newPal(lines){const d=PT.EUR;return{status:"oczekuje",lines,type:"EUR",len:d.l,wid:d.w,hgt:"",tare:d.t}}
 function palNet(p){return r2(palLines(p).reduce((a,x)=>a+x.wt,0))}
 function palGross(p){return r2(palNet(p)+num(p.tare))}
@@ -323,15 +349,16 @@ function palVol(p){return Math.round(num(p.len)*num(p.wid)*num(p.hgt)/1e4)/100}
 function setPal(pi,k,v){const p=doc.pallets[pi];if(k==="type"){p.type=v;const d=PT[v];if(d&&v!=="Inna"){p.len=d.l;p.wid=d.w;p.tare=d.t}}else p[k]=v===""?"":parseFloat(v);persist();renderPallets();refresh()}
 function addPallet(){doc.pallets.push(newPal([]));persist();renderPallets();refresh()}
 function delPallet(i){doc.pallets.splice(i,1);persist();renderPallets();refresh()}
-function addLine(pi){const it=doc.items.find(x=>remaining(x)>0)||doc.items[0];if(!it)return alert("Najpierw dodaj pozycje.");doc.pallets[pi].lines.push({id:it.id,cartons:Math.max(0,remaining(it))});persist();renderPallets();refresh()}
+function addLine(pi){let pick=null;doc.items.some(it=>parts(it).some(pt=>{const r=r3(pt.cap-partAssigned(it.id,pt.vid));if(r>0){pick={it,pt,r};return true}return false}));const it=pick?pick.it:doc.items[0];if(!it)return alert("Najpierw dodaj pozycje.");doc.pallets[pi].lines.push({id:it.id,vid:pick?pick.pt.vid:"",cartons:pick?pick.r:0});persist();renderPallets();refresh()}
+function setLinePart(pi,li,val){const a=String(val).split("|"),l=doc.pallets[pi].lines[li];l.id=a[0];l.vid=a[1]||"";persist();renderPallets();refresh()}
 function delLine(pi,li){doc.pallets[pi].lines.splice(li,1);persist();renderPallets();refresh()}
 function setLine(pi,li,k,v){doc.pallets[pi].lines[li][k]=k==="cartons"?(v===""?"":parseFloat(v)):v;persist();refresh();if(k==="id")renderPallets()}
 function delItem(i){const id=doc.items[i].id;doc.items.splice(i,1);doc.pallets.forEach(p=>p.lines=p.lines.filter(l=>l.id!==id));persist();renderItems();renderPallets();refresh()}
-function renderAlloc(){$("allocBox").innerHTML=doc.items.length?`<table><tr><th>#</th><th>Produkt</th><th>LOT</th><th>Kartony</th><th>Na paletach</th><th>Pozostało</th></tr>${doc.items.map((x,i)=>{const r=remaining(x);return`<tr><td>${i+1}</td><td>${esc(x.Produkt)}</td><td>${esc(x.LOT)}</td><td>${num(x.Kartony)}</td><td>${assigned(x.id)}</td><td class="${r&&doc.pallets.length?"warn":""}">${r}</td></tr>`}).join("")}</table>`:`<p class="hint">Brak pozycji.</p>`}
+function renderAlloc(){$("allocBox").innerHTML=doc.items.length?`<table><tr><th>#</th><th>Produkt</th><th>LOT</th><th>Kartony</th><th>Na paletach</th><th>Pozostało</th></tr>${doc.items.map((x,i)=>parts(x).map(pt=>{const a=partAssigned(x.id,pt.vid),r=r3(pt.cap-a);return`<tr><td>${i+1}</td><td>${esc(x.Produkt)}${pt.name?" · "+esc(pt.name):""}</td><td>${esc(x.LOT)}</td><td>${pt.cap}</td><td>${a}</td><td class="${r&&doc.pallets.length?"warn":""}">${r}</td></tr>`}).join("")).join("")}</table>`:`<p class="hint">Brak pozycji.</p>`}
 function renderPallets(){renderAlloc();const P=doc.pallets,fin=P.filter(p=>p.status!=="oczekuje").length;
 $("palBox").innerHTML=(P.length?`<p class="hint">Skompletowano: ${fin}/${P.length}</p>`:`<p class="hint">Brak palet — dodaj paletę lub użyj auto-rozkładu.</p>`)+P.map((p,pi)=>`<div class="card"><div class="row" style="justify-content:space-between"><b>Paleta ${pi+1} z ${P.length} · ${palTotal(p)} kartonów</b><span class="row"><select style="width:auto;margin:0" onchange="doc.pallets[${pi}].status=this.value;persist();renderPallets()">${ST.map(x=>`<option ${x===p.status?"selected":""}>${x}</option>`).join("")}</select><button onclick="labelPdf(${pi})" title="Etykieta A4 tej palety">🏷️ Etykieta</button><button class="danger" onclick="delPallet(${pi})">✕ Usuń paletę</button></span></div>
 <div class="row" style="align-items:flex-end;margin:8px 0"><div style="min-width:140px"><label>Typ palety</label><select onchange="setPal(${pi},'type',this.value)">${Object.keys(PT).map(k=>`<option ${k===(p.type||"EUR")?"selected":""}>${k}</option>`).join("")}</select></div><div style="width:96px"><label>Dł. cm</label><input type="number" min="0" step="any" value="${esc(p.len??"")}" onchange="setPal(${pi},'len',this.value)"></div><div style="width:96px"><label>Szer. cm</label><input type="number" min="0" step="any" value="${esc(p.wid??"")}" onchange="setPal(${pi},'wid',this.value)"></div><div style="width:120px"><label>Wys. całk. cm</label><input type="number" min="0" step="any" value="${esc(p.hgt??"")}" onchange="setPal(${pi},'hgt',this.value)"></div><div style="width:96px"><label>Tara kg</label><input type="number" min="0" step="any" value="${esc(p.tare??"")}" onchange="setPal(${pi},'tare',this.value)"></div><div class="hint" style="padding-bottom:10px">Netto ${palNet(p)} kg · brutto <b>${palGross(p)} kg</b>${palVol(p)?` · ${palVol(p)} m³`:""}</div></div>
-<div class="tw">${p.lines.length?`<table><tr><th>Pozycja</th><th style="width:130px">Kartony</th><th style="width:50px"></th></tr>${p.lines.map((l,li)=>`<tr><td><select onchange="setLine(${pi},${li},'id',this.value)">${doc.items.map((x,i)=>`<option value="${x.id}" ${x.id===l.id?"selected":""}>${esc(itemLabel(x,i))}</option>`).join("")}</select></td><td><input type="number" min="0" step="any" value="${esc(l.cartons)}" oninput="setLine(${pi},${li},'cartons',this.value)"></td><td><button class="danger" onclick="delLine(${pi},${li})">✕</button></td></tr>`).join("")}</table>`:`<p class="hint">Paleta jest pusta.</p>`}</div>
+<div class="tw">${p.lines.length?`<table><tr><th>Pozycja</th><th style="width:130px">Kartony</th><th style="width:50px"></th></tr>${p.lines.map((l,li)=>`<tr><td><select onchange="setLinePart(${pi},${li},this.value)">${doc.items.map((x,i)=>parts(x).map(pt=>`<option value="${x.id}|${pt.vid}" ${x.id===l.id&&(l.vid||"")===pt.vid?"selected":""}>${esc(itemLabel(x,i)+(pt.name?" · "+pt.name:""))}</option>`).join("")).join("")}</select></td><td><input type="number" min="0" step="any" value="${esc(l.cartons)}" oninput="setLine(${pi},${li},'cartons',this.value)"></td><td><button class="danger" onclick="delLine(${pi},${li})">✕</button></td></tr>`).join("")}</table>`:`<p class="hint">Paleta jest pusta.</p>`}</div>
 <div class="row" style="margin-top:10px"><button onclick="addLine(${pi})">➕ Dodaj pozycję na paletę</button></div></div>`).join("")}
 // ---- walidacja i podsumowanie
 function validate(){const bad=[],seen=new Set();
@@ -340,10 +367,10 @@ if(!String(it.Produkt).trim()||!(num(it.Kartony)>0))bad.push(`Pozycja ${n}: brak
 if(!String(it.LOT).trim())bad.push(`Pozycja ${n}: brak numeru LOT.`);
 EANF.forEach(([k,l])=>{const e=String(it[k]||"").trim();if(e&&![8,12,13,14].includes(e.length))bad.push(`Pozycja ${n}: ${l} ma nietypową długość (${e.length} znaków).`)});
 if(String(it.LOT).trim()){const sk=String(it.SKU||"").trim(),ea=EANF.map(([k])=>String(it[k]||"").trim()).filter(Boolean).join("|"),idn=(sk||ea)?sk+"|"+ea:"n:"+String(it.Produkt).trim().toLowerCase(),id=idn+"|"+String(it.LOT).trim();if(seen.has(id))bad.push(`Pozycja ${n}: możliwy duplikat SKU/EAN/LOT.`);seen.add(id)}});
-if(doc.pallets.length){doc.items.forEach((x,i)=>{const r=remaining(x);if(r)bad.push(`Pozycja ${i+1}: na paletach ${assigned(x.id)} z ${num(x.Kartony)} kartonów (${r>0?"brakuje":"nadmiar"} ${Math.abs(r)}).`)});doc.pallets.forEach((p,i)=>{if(!(palTotal(p)>0))bad.push(`Paleta ${i+1} jest pusta.`)})}
+if(doc.pallets.length){doc.items.forEach((x,i)=>parts(x).forEach(pt=>{const a=partAssigned(x.id,pt.vid),r=r3(pt.cap-a);if(r)bad.push(`Pozycja ${i+1}${pt.name?" ("+pt.name+")":""}: na paletach ${a} z ${pt.cap} kartonów (${r>0?"brakuje":"nadmiar"} ${Math.abs(r)}).`)}));doc.pallets.forEach((p,i)=>{if(!(palTotal(p)>0))bad.push(`Paleta ${i+1} jest pusta.`)})}
 if(!doc.recipient.trim())bad.push("Brak odbiorcy dokumentu.");
 if(!doc.items.length)bad.push("Dokument nie ma pozycji.");return bad}
-function softWarn(){const w=[];const anyBr=doc.items.some(x=>num(x.MasaBr)>0);doc.items.forEach((it,i)=>{if(num(it.MasaBr)>0&&num(it.MasaBr)<num(it.Masa))w.push(`Pozycja ${i+1}: masa brutto (${num(it.MasaBr)} kg) jest mniejsza niż netto (${num(it.Masa)} kg).`);else if(anyBr&&num(it.Masa)>0&&!(num(it.MasaBr)>0))w.push(`Pozycja ${i+1}: brak masy brutto kartonów (inne pozycje ją mają).`)});doc.items.forEach((it,i)=>{if(it.LotDict===true&&String(it.LOT||"").trim())w.push(`Pozycja ${i+1}: LOT „${it.LOT}” wpisano ze słownika — potwierdź, że jest aktualny dla tej dostawy (edycja pola wyłącza to ostrzeżenie).`);if(num(it.SztMC)>0&&String(it.Jedn||"szt").toLowerCase()==="szt"&&num(it.Sztuki)>0){const q=num(it.Sztuki)/it.SztMC;if(Math.abs(q-Math.round(q))>1e-9)w.push(`Pozycja ${i+1}: ${num(it.Sztuki)} szt. nie dzieli się równo na kartony po ${it.SztMC} szt. (niepełny karton).`)}const es=eanOf(it);es.forEach(([l,e])=>{if([8,12,13,14].includes(e.length)&&!gs1ok(e))w.push(`Pozycja ${i+1}: ${l} (${e}) nie ma poprawnej cyfry kontrolnej GS1 — sprawdź, czy to nie literówka.`)});if(new Set(es.map(e=>e[1])).size<es.length)w.push(`Pozycja ${i+1}: ten sam kod EAN wpisano w kilku poziomach opakowania.`);const u=String(it.Jedn||"").trim().toLowerCase();if(u&&u!=="szt")w.push(`Pozycja ${i+1}: j.m. „${it.Jedn}” — kolumna Sztuki zawiera ilość w tej jednostce, nie w sztukach. Sprawdź przeliczenie.`)});doc.pallets.forEach((p,i)=>{if(num(p.hgt)>180)w.push(`Paleta ${i+1}: wysokość ${num(p.hgt)} cm – sprawdź limit przewoźnika (zwykle ok. 180 cm).`);if(palGross(p)>1000)w.push(`Paleta ${i+1}: masa brutto ${palGross(p)} kg – sprawdź limit przewoźnika (zwykle ok. 1000 kg).`)});return w}
+function softWarn(){const w=[];doc.items.forEach((it,i)=>{if(vPcs(it)>num(it.Sztuki)&&num(it.Sztuki)>0)w.push(`Pozycja ${i+1}: warianty opakowania mają ${r3(vPcs(it))} szt., więcej niż pozycja (${num(it.Sztuki)} szt.).`);vList(it).forEach(v=>{if(num(v.k)>0&&(!(num(v.pc)>0)||!(num(v.mn)>0)||!(num(v.mg)>0)))w.push(`Pozycja ${i+1}, wariant „${v.name||""}”: uzupełnij szt./karton oraz masę netto i brutto kartonu.`)})});const anyBr=doc.items.some(x=>num(x.MasaBr)>0);doc.items.forEach((it,i)=>{if(num(it.MasaBr)>0&&num(it.MasaBr)<num(it.Masa))w.push(`Pozycja ${i+1}: masa brutto (${num(it.MasaBr)} kg) jest mniejsza niż netto (${num(it.Masa)} kg).`);else if(anyBr&&num(it.Masa)>0&&!(num(it.MasaBr)>0))w.push(`Pozycja ${i+1}: brak masy brutto kartonów (inne pozycje ją mają).`)});doc.items.forEach((it,i)=>{if(it.LotDict===true&&String(it.LOT||"").trim())w.push(`Pozycja ${i+1}: LOT „${it.LOT}” wpisano ze słownika — potwierdź, że jest aktualny dla tej dostawy (edycja pola wyłącza to ostrzeżenie).`);if(num(it.SztMC)>0&&String(it.Jedn||"szt").toLowerCase()==="szt"&&num(it.Sztuki)>0){const q=Math.max(0,num(it.Sztuki)-vPcs(it))/it.SztMC;if(Math.abs(q-Math.round(q))>1e-9)w.push(`Pozycja ${i+1}: ${num(it.Sztuki)} szt. nie dzieli się równo na kartony po ${it.SztMC} szt. (niepełny karton).`)}const es=eanOf(it);es.forEach(([l,e])=>{if([8,12,13,14].includes(e.length)&&!gs1ok(e))w.push(`Pozycja ${i+1}: ${l} (${e}) nie ma poprawnej cyfry kontrolnej GS1 — sprawdź, czy to nie literówka.`)});if(new Set(es.map(e=>e[1])).size<es.length)w.push(`Pozycja ${i+1}: ten sam kod EAN wpisano w kilku poziomach opakowania.`);const u=String(it.Jedn||"").trim().toLowerCase();if(u&&u!=="szt")w.push(`Pozycja ${i+1}: j.m. „${it.Jedn}” — kolumna Sztuki zawiera ilość w tej jednostce, nie w sztukach. Sprawdź przeliczenie.`)});doc.pallets.forEach((p,i)=>{if(num(p.hgt)>180)w.push(`Paleta ${i+1}: wysokość ${num(p.hgt)} cm – sprawdź limit przewoźnika (zwykle ok. 180 cm).`);if(palGross(p)>1000)w.push(`Paleta ${i+1}: masa brutto ${palGross(p)} kg – sprawdź limit przewoźnika (zwykle ok. 1000 kg).`)});return w}
 function summary(){const s=k=>doc.items.reduce((a,x)=>a+num(x[k]),0),weight=Math.round(s("Masa")*100)/100,tare=r2(doc.pallets.reduce((a,p)=>a+num(p.tare),0));return{pallets:doc.pallets.length,cartons:s("Kartony"),pieces:s("Sztuki"),weight,tare,gross:r2(weight+tare),grossCtn:r2(s("MasaBr")),volume:r2(doc.pallets.reduce((a,p)=>a+palVol(p),0))}}
 function refresh(){const bad=validate(),s=summary();renderAlloc();
 $("sum").innerHTML=[["Palety",s.pallets],["Kartony",s.cartons],["Sztuki",s.pieces],["Masa netto kg",s.weight],["Brutto kartonów kg",s.grossCtn],["Brutto z paletami kg",s.gross]].concat(s.volume?[["Objętość m³",s.volume]]:[]).map(x=>`<div class="card metric">${x[0]}<b>${x[1]}</b></div>`).join("");
@@ -596,7 +623,7 @@ function buildPackingPdf(claim){
   const rect=(x,y,w,h,col)=>cmds.push(col+' rg '+f2(x)+' '+f2(PH-y-h)+' '+f2(w)+' '+f2(h)+' re f');
   const hline=(x1,x2,y,col,wd)=>cmds.push(col+' RG '+(wd||0.5)+' w '+f2(x1)+' '+f2(PH-y)+' m '+f2(x2)+' '+f2(PH-y)+' l S');
   const text=(x,y,s,sz,b,col,al)=>{s=clean(s);if(!s)return;let xx=x;if(al==='r')xx=x-tw(s,sz,b);else if(al==='c')xx=x-tw(s,sz,b)/2;cmds.push((col||PDFC.ink)+' rg BT /'+(b?'F2':'F1')+' '+sz+' Tf '+f2(xx)+' '+f2(PH-y)+' Td '+hexs(s,b)+' Tj ET')};
-  const newPage=()=>{pages.push(cmds);cmds=[];text(PM,30,fit(title+(opt.sub?'  ·  '+opt.sub:''),8,false,CW-60),8,false,PDFC.grey);text(PW-PM,30,'v'+APP_VERSION,8,false,PDFC.grey,'r');hline(PM,PW-PM,38,PDFC.line);Y=54};
+  const newPage=()=>{pages.push(cmds);cmds=[];text(PM,30,fit(title+(opt.sub?'  ·  '+opt.sub:''),8,false,CW-60),8,false,PDFC.grey);hline(PM,PW-PM,38,PDFC.line);Y=54};
   const ensure=h=>{if(Y+h>PH-52)newPage()};
   const heading=(t,sz)=>{ensure(40);text(PM,Y+12,fit(t,sz||11,true,CW),sz||11,true,PDFC.navy);Y+=18;hline(PM,PW-PM,Y,PDFC.line,0.8);Y+=8};
   const sub=t=>{ensure(60);text(PM,Y+8,t,7,true,PDFC.grey);Y+=14};
@@ -605,11 +632,12 @@ function buildPackingPdf(claim){
     const ax=(i,al)=>al==='r'?ws[i]-pad:al==='c'?ws[i]/2:pad;
     const head=()=>{rect(PM,Y,CW,18,PDFC.navy);let x=PM;cols.forEach((k,i)=>{text(x+ax(i,k.a),Y+12,fit(k.h,6.8,true,ws[i]-2*pad),6.8,true,PDFC.white,k.a);x+=ws[i]});Y+=18};
     ensure(40);head();
-    rows.forEach((r,ri)=>{const cells=r.map((v,i)=>{const o=(v&&typeof v==='object')?v:{t:v};return{...o,lines:wrap(o.t,fs,o.b,ws[i]-2*pad)}}),n=Math.max(...cells.map(z=>z.lines.length)),h=n*lh+6;
+    let zi=-1;
+    rows.forEach((r,ri)=>{if(!r._same)zi++;let ci=0;const cells=r.map(v=>{const o=(v&&typeof v==='object')?v:{t:v},sp=o.span||1,w=ws.slice(ci,ci+sp).reduce((q,z)=>q+z,0),c0=ci;ci+=sp;return{...o,c0,w,lines:wrap(o.t,fs,o.b,w-2*pad)}}),n=Math.max(...cells.map(z=>z.lines.length)),h=n*lh+6;
       if(Y+h>PH-52){newPage();head()}
-      if(ri%2)rect(PM,Y,CW,h,PDFC.zebra);
-      let x=PM;cells.forEach((z,i)=>{z.lines.forEach((l,k)=>text(x+ax(i,cols[i].a),Y+10+k*lh,l,fs,z.b,z.c||PDFC.ink,cols[i].a));x+=ws[i]});
-      hline(PM,PW-PM,Y+h,PDFC.line,0.4);Y+=h});
+      if(zi%2)rect(PM,Y,CW,h,PDFC.zebra);
+      cells.forEach(z=>{const x=PM+ws.slice(0,z.c0).reduce((q,w)=>q+w,0),al=cols[z.c0].a,xo=al==='r'?z.w-pad:al==='c'?z.w/2:pad;z.lines.forEach((l,k)=>text(x+xo,Y+10+k*lh,l,fs,z.b,z.c||PDFC.ink,al))});
+      if(!(rows[ri+1]&&rows[ri+1]._same))hline(PM,PW-PM,Y+h,PDFC.line,0.4);Y+=h});
     Y+=10};
   const frame=(x,y,w,h,label)=>{cmds.push(PDFC.line+' RG 0.8 w '+f2(x)+' '+f2(PH-y-h)+' '+f2(w)+' '+f2(h)+' re S');text(x+8,y+14,label,7,true,PDFC.grey)};
   const pair=(A,B)=>{const gap=8,w=(CW-gap)/2,fs=7.5,lh=9.5,pad=4,lw=72,hh=18;
@@ -622,7 +650,6 @@ function buildPackingPdf(claim){
   const claimBody=()=>{const C=doc.claim||{},ci=C.items||{},cp=C.pals||[],dash=v=>String(v||'').trim()||'—',cv=v=>v?V(v):'—',FH=[{h:T('f_field'),w:140},{h:T('f_value'),w:'*'}];
     rect(0,0,PW,80,PDFC.navy);
     text(PM,26,fit((doc.sender||'').toUpperCase(),8,true,CW-80),8,true,PDFC.soft);
-    text(PW-PM,26,'v'+APP_VERSION,8,true,PDFC.soft,'r');
     let csz=19;while(tw(T('claim_banner'),csz,true)>CW&&csz>11)csz-=1;
     text(PM,54,T('claim_banner'),csz,true,PDFC.white);
     text(PM,71,fit(T('claim_ref',doc.number)+(doc.waybill?'  ·  '+T('waybill_in',doc.waybill):''),8.5,false,CW),8.5,false,PDFC.soft);
@@ -649,7 +676,6 @@ function buildPackingPdf(claim){
   if(claim)claimBody();else{
   rect(0,0,PW,80,PDFC.navy);
   text(PM,26,fit((doc.sender||'Packing List').toUpperCase(),8,true,CW-80),8,true,PDFC.soft);
-  text(PW-PM,26,'v'+APP_VERSION,8,true,PDFC.soft,'r');
   let tsz=19;while(tw(title,tsz,true)>CW&&tsz>11)tsz-=1;
   text(PM,54,title,tsz,true,PDFC.white);
   text(PM,71,fit(T('s_status')+': '+V(doc.status)+'  ·  '+T('s_delivery')+': '+V(doc.delivery_type)+'  ·  '+T('s_lang')+': '+doc.language,8.5,false,CW),8.5,false,PDFC.soft);
@@ -660,38 +686,38 @@ function buildPackingPdf(claim){
   table([{h:T('f_field'),w:140},{h:T('f_value'),w:'*'}],[[T('place'),doc.delivery_place],[T('carrier'),doc.carrier],[T('created'),fdate(doc.created_at)],[T('sent'),fdate(doc.sent_at)],[T('planned'),fdate(doc.planned_delivery)],[T('srcdoc'),doc.src_ref]].concat(extraRows()).concat(podRows(PDFL)).map(r=>[r[0],r[1]||'—']));
   heading(T('h_items'));
   table([{h:T('c_no'),w:36,a:'c'},{h:T('c_product'),w:'*'},{h:'SKU',w:58},{h:'LOT',w:50},{h:T('c_pcs'),w:46,a:'r'},{h:T('c_unit'),w:38},{h:T('c_ctn'),w:48,a:'r'},{h:T('c_wt'),w:64,a:'r'},{h:T('c_wtg'),w:64,a:'r'}],
-    doc.items.map((x,i)=>[String(i+1),x.Produkt||'',x.SKU||'—',x.LOT||'',String(num(x.Sztuki)),x.Jedn||'—',String(num(x.Kartony)),String(num(x.Masa)),num(x.MasaBr)>0?String(num(x.MasaBr)):'—'])
+    doc.items.flatMap((x,i)=>{const row=[String(i+1),x.Produkt||'',x.SKU||'—',x.LOT||'',String(num(x.Sztuki)),x.Jedn||'—',String(num(x.Kartony)),String(num(x.Masa)),num(x.MasaBr)>0?String(num(x.MasaBr)):'—'],vt=varText(x);return vt?[row,Object.assign(['',{t:vt,c:PDFC.grey,span:8}],{_same:true})]:[row]})
     .concat(doc.items.length>1?[['',{t:T('c_total'),b:true},'','',{t:String(s.pieces),b:true},'',{t:String(s.cartons),b:true},{t:String(s.weight),b:true},{t:s.grossCtn>0?String(s.grossCtn):'—',b:true}]]:[]));
   if(doc.items.some(x=>eanOf(x).length)){heading(T('h_ean'));
     table([{h:T('c_no'),w:36,a:'c'},{h:T('c_product'),w:'*'},{h:T('c_ean_p'),w:100},{h:T('c_ean_d'),w:92},{h:T('c_ean_mc'),w:96}],
       doc.items.map((x,i)=>[String(i+1),x.Produkt||'',x.EAN_P||'—',x.EAN_D||'—',x.EAN_MC||'—']))}
   if(doc.pallets.length){heading(T('h_pal'));const prow=[];
-    doc.pallets.forEach((p,pi)=>{const ls=p.lines.length?p.lines:[{id:null,cartons:0}];ls.forEach((l,li)=>{const it=itemById(l.id)||{};prow.push([(pi+1)+' / '+doc.pallets.length,(it.Produkt||'—')+(it.LOT?' ('+it.LOT+')':''),String(num(l.cartons)),(p.status!=='oczekuje'?{t:V(p.status),c:PDFC.green,b:true}:V(p.status))])})});
+    doc.pallets.forEach((p,pi)=>{const ls=p.lines.length?p.lines:[{id:null,cartons:0}];ls.forEach((l,li)=>{const it=itemById(l.id)||{};prow.push([(pi+1)+' / '+doc.pallets.length,(it.Produkt||'—')+(it.LOT?' ('+it.LOT+')':'')+(vName(l)?', '+vName(l):''),String(num(l.cartons)),(p.status!=='oczekuje'?{t:V(p.status),c:PDFC.green,b:true}:V(p.status))])})});
     table([{h:T('c_pallet'),w:66},{h:T('c_product'),w:'*'},{h:T('c_cartons'),w:62,a:'r'},{h:T('c_status'),w:100}],prow)}
   ensure(70);Y+=26;
   hline(PM,PM+200,Y,PDFC.ink,0.6);hline(PW-PM-200,PW-PM,Y,PDFC.ink,0.6);
   text(PM,Y+11,fit(T('sig_issued'),7.5,false,200),7.5,false,PDFC.grey);text(PW-PM-200,Y+11,fit(T('sig_received'),7.5,false,200),7.5,false,PDFC.grey);Y+=20;
   }
  pages.push(cmds);const n=pages.length,foot=fit(c.footer||'',7,false,CW-140);
-  pages.forEach((p,i)=>{cmds=p;hline(PM,PW-PM,PH-36,PDFC.line,0.6);text(PM,PH-24,foot,7,false,PDFC.grey);text(PW-PM,PH-24,'v'+APP_VERSION+'  ·  '+T('page')+' '+(i+1)+' / '+n,7,false,PDFC.grey,'r')});
+  pages.forEach((p,i)=>{cmds=p;hline(PM,PW-PM,PH-36,PDFC.line,0.6);text(PM,PH-24,foot,7,false,PDFC.grey);text(PW-PM,PH-24,T('page')+' '+(i+1)+' / '+n,7,false,PDFC.grey,'r')});
   return pages.map(p=>p.join('\n'));
 }
 function exportClaimPdf(){try{saveBlob(pdfAssemble(buildPackingPdf(true),'Protokół reklamacyjny '+doc.number),'reklamacja_'+slugNo()+'.pdf');$('msg').textContent='Wygenerowano protokół reklamacyjny (PDF).'}catch(e){alert('Nie udało się wygenerować protokołu: '+e.message)}}
 function exportPdf(){if(validate().length)return;try{saveBlob(pdfAssemble(buildPackingPdf(),'Packing List '+doc.number),'packing_list_'+slugNo()+'.pdf');$('msg').textContent='Wygenerowano raport PDF.'}catch(e){alert('Nie udało się wygenerować PDF: '+e.message)}}
 function buildSheets(){const H=a=>a.map(h=>S(h,'h')),n=doc.items.length,s=summary(),sh=[];
   sh.push({name:'Dokument',widths:[26,44],rows:[H(['Pole','Wartość']),...FIELDS.filter(f=>f[0]!=='number'||1).map(f=>[S(f[1]),S(String(doc[f[0]]||''))]),[S('Palety'),Nn(s.pallets)],[S('Kartony'),Nn(s.cartons)],[S('Sztuki'),Nn(s.pieces)],[S('Masa netto [kg]'),Nn(s.weight)],[S('Tara palet [kg]'),Nn(s.tare)],[S('Masa brutto kartonów [kg]'),Nn(s.grossCtn)],[S('Masa brutto z paletami [kg]'),Nn(s.gross)],[S('Objętość [m³]'),Nn(s.volume)],...podRows().map(r=>[S(r[0]),S(String(r[1]||''))]),...SF.map(([k,l])=>[S('Sprzedawca – '+l),S(String((doc.seller||{})[k]||''))])]});
-  sh.push({name:'Pozycje',widths:[6,34,16,20,20,20,16,10,8,10,10,14],rows:[H(['Lp','Produkt','SKU','EAN produktu','EAN display','EAN master case','LOT','Sztuki','J.m.','Kartony','Masa kg','Masa brutto kg']),
-    ...doc.items.map((x,i)=>[Nn(i+1),S(x.Produkt||''),S(x.SKU||''),S(String(x.EAN_P||'')),S(String(x.EAN_D||'')),S(String(x.EAN_MC||'')),S(x.LOT||''),Nn(x.Sztuki),S(x.Jedn||''),Nn(x.Kartony),Nn(x.Masa),Nn(x.MasaBr)]),
-    [S('Razem','b'),S(''),S(''),S(''),S(''),S(''),S(''),Nn(s.pieces,n?`SUM(H2:H${n+1})`:null,'b'),S(''),Nn(s.cartons,n?`SUM(J2:J${n+1})`:null,'b'),Nn(s.weight,n?`SUM(K2:K${n+1})`:null,'b'),Nn(s.grossCtn,n?`SUM(L2:L${n+1})`:null,'b')]]});
-  if(doc.pallets.length){const pr=[];doc.pallets.forEach((p,pi)=>p.lines.forEach(l=>{const it=itemById(l.id)||{},ix=doc.items.indexOf(it)+1;pr.push([Nn(pi+1),Nn(ix),S(it.Produkt||''),S(it.SKU||''),S(it.LOT||''),Nn(l.cartons),S(p.status),S(p.type||''),Nn(p.len),Nn(p.wid),Nn(p.hgt),Nn(p.tare),Nn(palNet(p)),Nn(palGross(p))])}));
+  sh.push({name:'Pozycje',widths:[6,34,16,20,20,20,16,10,8,10,10,14,46],rows:[H(['Lp','Produkt','SKU','EAN produktu','EAN display','EAN master case','LOT','Sztuki','J.m.','Kartony','Masa kg','Masa brutto kg','Opakowanie']),
+    ...doc.items.map((x,i)=>[Nn(i+1),S(x.Produkt||''),S(x.SKU||''),S(String(x.EAN_P||'')),S(String(x.EAN_D||'')),S(String(x.EAN_MC||'')),S(x.LOT||''),Nn(x.Sztuki),S(x.Jedn||''),Nn(x.Kartony),Nn(x.Masa),Nn(x.MasaBr),S(varText(x,XT))]),
+    [S('Razem','b'),S(''),S(''),S(''),S(''),S(''),S(''),Nn(s.pieces,n?`SUM(H2:H${n+1})`:null,'b'),S(''),Nn(s.cartons,n?`SUM(J2:J${n+1})`:null,'b'),Nn(s.weight,n?`SUM(K2:K${n+1})`:null,'b'),Nn(s.grossCtn,n?`SUM(L2:L${n+1})`:null,'b'),S('')]]});
+  if(doc.pallets.length){const pr=[];doc.pallets.forEach((p,pi)=>p.lines.forEach(l=>{const it=itemById(l.id)||{},ix=doc.items.indexOf(it)+1;pr.push([Nn(pi+1),Nn(ix),S((it.Produkt||'')+(vName(l)?' · '+vName(l):'')),S(it.SKU||''),S(it.LOT||''),Nn(l.cartons),S(p.status),S(p.type||''),Nn(p.len),Nn(p.wid),Nn(p.hgt),Nn(p.tare),Nn(palNet(p)),Nn(palGross(p))])}));
     sh.push({name:'Palety',widths:[10,10,34,16,16,10,16,14,9,9,9,9,12,12],rows:[H(['Paleta','Lp pozycji','Produkt','SKU','LOT','Kartony','Status','Typ palety','Dł. cm','Szer. cm','Wys. cm','Tara kg','Netto palety kg','Brutto palety kg']),...pr]})}
   return sh}
 function csvTxt(){const q=v=>{v=String(v??'');return/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   return['Lp;Produkt;SKU;EAN produktu;EAN display;EAN master case;LOT;Sztuki;J.m.;Kartony;Masa kg;Packing List;Odbiorca;Masa brutto kg',...doc.items.map((x,i)=>[i+1,x.Produkt,x.SKU,x.EAN_P,x.EAN_D,x.EAN_MC,x.LOT,x.Sztuki,x.Jedn,x.Kartony,x.Masa,doc.number,doc.recipient,x.MasaBr].map(q).join(';'))].join('\r\n')+'\r\n'}
 function xmlTxt(){const t=(n,v)=>`<${n}>${xe(v)}</${n}>`,s=summary();
   let o=`<?xml version="1.0" encoding="UTF-8"?>\n<PackingList wersja="${xe(APP_VERSION)}" wygenerowano="${new Date().toISOString()}">\n `+['number:Numer','created_at:DataUtworzenia','sent_at:DataWysylki','planned_delivery:PlanowanaDostawa','status:Status','delivery_type:Dostawa','language:Jezyk','sender:Nadawca','recipient:Odbiorca','delivery_place:MiejsceDostawy','carrier:Przewoznik','src_ref:DokumentZrodlowy','po_no:NrPOKlienta','salesperson:Handlowiec','packed_by:Spakowal','checked_by:Sprawdzil','balance:PozostaleDoWyslania'].map(p=>{const[k,n]=p.split(':');return t(n,doc[k])}).join('\n ')+'\n <Pozycje>\n';
-  doc.items.forEach((x,i)=>{o+='  <Pozycja>'+t('Lp',i+1)+t('Produkt',x.Produkt)+t('SKU',x.SKU)+t('EanProduktu',x.EAN_P)+t('EanDisplay',x.EAN_D)+t('EanMasterCase',x.EAN_MC)+t('LOT',x.LOT)+t('Sztuki',x.Sztuki)+t('Jednostka',x.Jedn)+t('Kartony',x.Kartony)+t('MasaKg',x.Masa)+t('MasaBruttoKg',x.MasaBr)+'</Pozycja>\n'});
-  o+=' </Pozycje>\n <Palety>\n';doc.pallets.forEach((p,pi)=>{o+='  <Paleta>'+t('Numer',pi+1)+t('Status',p.status)+'<Zawartosc>'+p.lines.map(l=>{const it=itemById(l.id)||{};return'<Linia>'+t('Lp',doc.items.indexOf(it)+1)+t('Produkt',it.Produkt)+t('LOT',it.LOT)+t('Kartony',l.cartons)+'</Linia>'}).join('')+'</Zawartosc></Paleta>\n'});
+  doc.items.forEach((x,i)=>{o+='  <Pozycja>'+t('Lp',i+1)+t('Produkt',x.Produkt)+t('SKU',x.SKU)+t('EanProduktu',x.EAN_P)+t('EanDisplay',x.EAN_D)+t('EanMasterCase',x.EAN_MC)+t('LOT',x.LOT)+t('Sztuki',x.Sztuki)+t('Jednostka',x.Jedn)+t('Kartony',x.Kartony)+t('MasaKg',x.Masa)+t('MasaBruttoKg',x.MasaBr)+(vList(x).length?t('Opakowanie',varText(x,XT)):'')+'</Pozycja>\n'});
+  o+=' </Pozycje>\n <Palety>\n';doc.pallets.forEach((p,pi)=>{o+='  <Paleta>'+t('Numer',pi+1)+t('Status',p.status)+'<Zawartosc>'+p.lines.map(l=>{const it=itemById(l.id)||{};return'<Linia>'+t('Lp',doc.items.indexOf(it)+1)+t('Produkt',it.Produkt)+t('LOT',it.LOT)+(vName(l)?t('Opakowanie',vName(l)):'')+t('Kartony',l.cartons)+'</Linia>'}).join('')+'</Zawartosc></Paleta>\n'});
   return o+` </Palety>\n <Podsumowanie>${t('Palety',s.pallets)}${t('Kartony',s.cartons)}${t('Sztuki',s.pieces)}${t('MasaKg',s.weight)}${t('MasaBruttoKartonowKg',s.grossCtn)}</Podsumowanie>\n</PackingList>\n`}
 function exportFile(fmt){if(validate().length)return;const base='packing_list_'+slugNo();let blob;
   try{if(fmt==='csv')blob=new Blob(['\ufeff'+csvTxt()],{type:'text/csv;charset=utf-8'});else if(fmt==='xml')blob=new Blob([xmlTxt()],{type:'application/xml'});else blob=fmt==='xlsx'?xlsxBlob(buildSheets()):odsBlob(buildSheets());
@@ -715,9 +741,9 @@ function dictFillItem(it){const m=dictFind(itemQ(it));if(!m)return -1;const r=m.
   if(isEmpty(it.LOT)&&!isEmpty(r.LOT)){it.LOT=String(r.LOT).trim();it.LotDict=true;ch++}
   if(!isEmpty(r.Jedn)&&(isEmpty(it.Jedn)||it.JedAuto===true)&&normN(it.Jedn)!==normN(r.Jedn)){it.Jedn=normN(r.Jedn);ch++}
   const szt=normN(it.Jedn||"szt")==="szt";
-  if(num(r.SztMC)>0){it.SztMC=num(r.SztMC);if(it.KartAuto===true&&szt&&num(it.Sztuki)>0){const k=Math.ceil(num(it.Sztuki)/it.SztMC);if(k!==num(it.Kartony)){it.Kartony=k;ch++}}}
-  if(num(r.MasaMC)>0){it.MasaMC=num(r.MasaMC);if(it.MasaAuto===true||!num(it.Masa)){const mm=r3(num(it.Kartony)*it.MasaMC);if(mm!==num(it.Masa)){it.Masa=mm;ch++}it.MasaAuto=true}}
-  if(num(r.MasaBrMC)>0){it.MasaBrMC=num(r.MasaBrMC);if(it.MasaBrAuto===true||!num(it.MasaBr)){const mb=r3(num(it.Kartony)*it.MasaBrMC);if(mb!==num(it.MasaBr)){it.MasaBr=mb;ch++}it.MasaBrAuto=true}}
+  if(num(r.SztMC)>0){it.SztMC=num(r.SztMC);if(it.KartAuto===true&&szt&&num(it.Sztuki)>0){const k=Math.ceil(Math.max(0,num(it.Sztuki)-vPcs(it))/it.SztMC)+vK(it);if(k!==num(it.Kartony)){it.Kartony=k;ch++}}}
+  if(num(r.MasaMC)>0){it.MasaMC=num(r.MasaMC);if(it.MasaAuto===true||!num(it.Masa)){const mm=r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaMC+vNet(it));if(mm!==num(it.Masa)){it.Masa=mm;ch++}it.MasaAuto=true}}
+  if(num(r.MasaBrMC)>0){it.MasaBrMC=num(r.MasaBrMC);if(it.MasaBrAuto===true||!num(it.MasaBr)){const mb=r3(Math.max(0,num(it.Kartony)-vK(it))*it.MasaBrMC+vGr(it));if(mb!==num(it.MasaBr)){it.MasaBr=mb;ch++}it.MasaBrAuto=true}}
   return ch}
 function dictFillAll(){if(!doc.items.length){$("msg").textContent="Brak pozycji do uzupełnienia.";return}
   if(!DICT.length){$("msg").textContent="Słownik jest pusty — dodaj produkty w zakładce Słownik.";return}
@@ -730,8 +756,8 @@ function dictUpsert(src){const q={name:src.Produkt,sku:src.SKU,eans:EANF.map(([k
   DF.forEach(([k,l,t])=>{const v=src[k];if(isEmpty(v))return;r[k]=t==="number"?num(v):String(v).trim()});return isNew?"new":"upd"}
 function dictSaveRow(i){const it=doc.items[i];if(isEmpty(it.Produkt)&&isEmpty(it.SKU)&&!eanOf(it).length){alert("Najpierw wpisz nazwę, SKU lub EAN pozycji.");return}
   const src={Produkt:it.Produkt,SKU:it.SKU,EAN_P:it.EAN_P,EAN_D:it.EAN_D,EAN_MC:it.EAN_MC,LOT:it.LOT,Jedn:it.JedAuto===true?"":it.Jedn};
-  const kc=num(it.Kartony);let note="";
-  if(it.KartAuto!==true&&kc>0){if(normN(it.Jedn||"szt")==="szt"&&num(it.Sztuki)>0)src.SztMC=r3(num(it.Sztuki)/kc);if(num(it.Masa)>0)src.MasaMC=r3(num(it.Masa)/kc);if(num(it.MasaBr)>0)src.MasaBrMC=r3(num(it.MasaBr)/kc)}
+  const sd=stdOf(it),kc=sd.k;let note="";
+  if(it.KartAuto!==true&&kc>0){if(normN(it.Jedn||"szt")==="szt"&&sd.pcs>0)src.SztMC=r3(sd.pcs/kc);if(sd.n>0)src.MasaMC=r3(sd.n/kc);if(sd.g>0)src.MasaBrMC=r3(sd.g/kc)}
   else note=" (bez szt. i masy na karton — najpierw wpisz liczbę kartonów)";
   const res=dictUpsert(src);LS.set(DKEY,DICT);$("msg").textContent=(res==="new"?"Dodano do słownika: ":"Zaktualizowano w słowniku: ")+(it.Produkt||it.SKU||"pozycja "+(i+1))+note;if($("s_dict").classList.contains("show"))renderDict()}
 function setDict(id,k,v){const r=DICT.find(d=>d.id===id);if(!r)return;r[k]=DF.find(f=>f[0]===k)[2]==="number"?(v===""?"":parseFloat(v)):v;LS.set(DKEY,DICT)}
@@ -755,7 +781,7 @@ const C128="212222 222122 222221 121223 121322 131222 122213 122312 132212 22121
 function code128(str){const v=[104];let sum=104;[...String(str)].forEach((ch,i)=>{let c=ch.charCodeAt(0);if(c<32||c>126)c=63;v.push(c-32);sum+=(c-32)*(i+1)});v.push(sum%103,106);return v.map(x=>C128[x]).join("")}
 function wrapMax(str,sz,b,max,n){let l=wrap(str,sz,b,max);if(l.length>n){l=l.slice(0,n);l[n-1]=fit(l[n-1]+" …",sz,b,max)}return l}
 const nf=v=>String(Math.round(v*1000)/1000).replace(".",",");
-function palLines(p){return p.lines.map(l=>{const it=itemById(l.id);if(!it)return null;const c=num(l.cartons),iq=num(it.Kartony),r=iq>0?c/iq:0;return c>0?{it,c,qty:num(it.Sztuki)*r,wt:num(it.Masa)*r,unit:String(it.Jedn||"szt").trim()||"szt",ix:doc.items.indexOf(it)+1}:null}).filter(Boolean)}
+function palLines(p){return p.lines.map(l=>{const it=itemById(l.id);if(!it)return null;const c=num(l.cartons);if(!(c>0))return null;const u=unitOf(it,l.vid||"");return{it:u.name?{...it,Produkt:(it.Produkt||"")+" · "+u.name}:it,c,qty:u.p*c,wt:u.n*c,gw:u.g*c,unit:String(it.Jedn||"szt").trim()||"szt",ix:doc.items.indexOf(it)+1}}).filter(Boolean)}
 function buildLabelsPdf(idxs){PDFL=pdfLang();const pages=[],total=doc.pallets.length,f2=v=>(+v).toFixed(2);
   idxs.forEach(i=>{const p=doc.pallets[i],L=palLines(p),code=doc.number+"-"+String(i+1).padStart(3,"0"),cmds=[];
     const rect=(x,y,w,h,col)=>cmds.push(col+" rg "+f2(x)+" "+f2(PH-y-h)+" "+f2(w)+" "+f2(h)+" re f");
@@ -811,7 +837,6 @@ function buildLabelsPdf(idxs){PDFL=pdfLang();const pages=[],total=doc.pallets.le
     text(PM,PH-38,fit(T("L_carrier")+": "+(doc.carrier||"—"),9,true,CW*0.5),9,true,PDFC.ink);
     text(PW-PM,PH-38,fit(T("L_src")+": "+(doc.src_ref||"—"),9,false,CW*0.5),9,false,PDFC.grey,"r");
     text(PM,PH-24,T("L_foot",doc.number,i+1,total),7,false,PDFC.grey);
-    text(PW-PM,PH-24,"v"+APP_VERSION,7,false,PDFC.grey,"r");
     pages.push(cmds.join("\n"))});
   return pages}
 function labelPdf(one){if(!doc.pallets.length){$("msg").textContent="Najpierw dodaj palety (zakładka Palety).";return}
